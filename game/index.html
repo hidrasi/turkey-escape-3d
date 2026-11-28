@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%A6%83%3C/text%3E%3C/svg%3E">
+<title>Gobble Escape — A Thanksgiving Turkey Run</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #2e1a4d;
+    font-family: Georgia, 'Times New Roman', serif; }
+  #game-container { position: fixed; inset: 0; }
+  #game-container canvas { display: block; width: 100%; height: 100%; }
+
+  .hidden { display: none !important; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    color: #fff8ea; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+  #hud-top-left { position: absolute; top: 14px; left: 16px; font-size: 22px; line-height: 1.35; }
+  #hud-score { font-weight: bold; font-size: 26px; color: #ffd94a; }
+  #hud-stage { font-size: 17px; color: #ffcf9e; }
+  #hud-top-right { position: absolute; top: 14px; right: 16px; text-align: right; }
+  #hud-hearts { font-size: 26px; color: #ff5a5a; letter-spacing: 2px; }
+  #hud-top-right button { pointer-events: auto; margin-top: 8px; margin-left: 6px;
+    font-family: inherit; font-size: 15px; padding: 6px 12px; border-radius: 8px;
+    border: 2px solid #ffd94a; background: rgba(46,26,77,.75); color: #ffe9b0; cursor: pointer; }
+  #hud-top-right button:hover { background: rgba(90,50,120,.9); }
+  #hud-bottom-left { position: absolute; left: 16px; bottom: 16px; font-size: 15px; }
+  #hud-bottom-left .bar { width: 180px; height: 12px; margin-top: 4px;
+    background: rgba(0,0,0,.5); border: 1px solid #ffd94a; border-radius: 6px; overflow: hidden; }
+  #stamina-fill { height: 100%; width: 100%; background: #7bc96f; }
+  #hud-bottom-right { position: absolute; right: 16px; bottom: 16px; width: 220px; text-align: right; font-size: 15px; }
+  #hud-bottom-right .bar { width: 220px; height: 12px; margin-top: 4px;
+    background: rgba(0,0,0,.5); border: 1px solid #ff8a5a; border-radius: 6px; overflow: hidden; }
+  #gap-fill { height: 100%; width: 60%; background: #ff8a5a; }
+  #gap-fill.danger { background: #ff2e2e; }
+  #banner { position: absolute; top: 84px; left: 50%; transform: translateX(-50%);
+    font-size: 26px; font-weight: bold; color: #ffe9b0; background: rgba(46,26,77,.72);
+    border: 2px solid #ffd94a; border-radius: 12px; padding: 10px 22px;
+    opacity: 0; transition: opacity .3s; white-space: nowrap; }
+  #banner.show { opacity: 1; }
+  #danger-vignette { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0;
+    transition: opacity .3s;
+    background: radial-gradient(ellipse at center, transparent 52%, rgba(200,0,0,.55) 100%); }
+
+  /* Full-screen menus */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(46,26,77,.38) 0%, rgba(20,10,35,.78) 100%); }
+  .panel { text-align: center; color: #fff8ea; max-width: 640px; padding: 36px 44px;
+    background: rgba(30,16,50,.82); border: 3px solid #ffd94a; border-radius: 20px;
+    box-shadow: 0 12px 60px rgba(0,0,0,.6); }
+  .panel h1 { font-size: 58px; color: #ffd94a; letter-spacing: 2px; line-height: 1.05;
+    text-shadow: 0 3px 0 #7a4a21, 0 6px 18px rgba(0,0,0,.6); }
+  .panel h2 { font-size: 22px; color: #ffcf9e; margin-top: 6px; font-style: italic; }
+  .panel p { font-size: 18px; line-height: 1.55; margin-top: 16px; }
+  .panel .controls { font-size: 16px; color: #d9e2ff; margin-top: 14px; line-height: 1.7; }
+  .panel button { font-family: inherit; font-size: 24px; font-weight: bold; margin-top: 24px;
+    padding: 14px 42px; border-radius: 14px; border: 3px solid #7a4a21; cursor: pointer;
+    background: linear-gradient(#ffd94a, #f2a71e); color: #4a2c14;
+    box-shadow: 0 5px 0 #7a4a21, 0 8px 20px rgba(0,0,0,.5); }
+  .panel button:hover { filter: brightness(1.08); }
+  .panel button:active { transform: translateY(3px); box-shadow: 0 2px 0 #7a4a21; }
+  #end-title { font-size: 64px; color: #ff5a5a; }
+  #end-title.escaped { color: #7bc96f; }
+  #end-score { font-size: 22px; color: #ffd94a; margin-top: 12px; font-weight: bold; }
+  .badge { display: inline-block; margin-top: 18px; font-size: 14px; letter-spacing: 3px;
+    color: #ffd94a; border: 1px solid #ffd94a; border-radius: 20px; padding: 4px 14px; }
+</style>
+</head>
+<body>
+<div id="game-container"></div>
+<div id="danger-vignette"></div>
+
+<div id="hud" class="hidden">
+  <div id="hud-top-left">
+    <div id="hud-score">Score 0</div>
+    <div id="hud-distance">0 m</div>
+    <div id="hud-stage">Farmyard • 0%</div>
+  </div>
+  <div id="hud-top-right">
+    <div id="hud-hearts">♥♥♥</div>
+    <button id="mute-button" type="button">🔊 Sound</button>
+    <button id="camera-button" type="button">📷 Camera</button>
+  </div>
+  <div id="hud-bottom-left">Stamina — hold SHIFT to sprint
+    <div class="bar"><div id="stamina-fill"></div></div>
+  </div>
+  <div id="hud-bottom-right"><span id="gap-label">Farmer 14 m behind</span>
+    <div class="bar"><div id="gap-fill"></div></div>
+  </div>
+  <div id="banner"></div>
+</div>
+
+<div id="title-screen" class="overlay">
+  <div class="panel">
+    <h1>GOBBLE ESCAPE</h1>
+    <h2>A Thanksgiving Turkey Run</h2>
+    <p>Tom the turkey just heard the dinner bell — and it is ringing for <b>him</b>.
+       Outrun Farmer Bram across the farmyard, through the cornfield and past the
+       kitchen ovens to the Safe Forest. Jump the fences, dodge the hay bales and
+       the swinging carving knives, and grab the corn on the way.</p>
+    <p class="controls">← → / A D — steer &nbsp;•&nbsp; SPACE / click — jump &nbsp;•&nbsp; SHIFT — sprint<br>
+       Mouse drag — steer &nbsp;•&nbsp; C — camera &nbsp;•&nbsp; M — mute &nbsp;•&nbsp; P — pause</p>
+    <button id="start-button" type="button">▶ &nbsp;START THE ESCAPE</button>
+    <div><span class="badge">3 STAGES • 3D • THANKSGIVING</span></div>
+  </div>
+</div>
+
+<div id="end-screen" class="overlay hidden">
+  <div class="panel">
+    <h1 id="end-title">CAUGHT!</h1>
+    <p id="end-text"></p>
+    <div id="end-score"></div>
+    <button id="restart-button" type="button">↻ &nbsp;RUN AGAIN</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
